@@ -7,7 +7,7 @@ branding:
 
 inputs:
   config:
-    description: Path to the mapping file, read from the base branch.
+    description: Path to the mapping file, read from the base branch. Names not ending in .yml or .yaml use the one-line format.
     default: .github/docs-map.yml
   mode:
     description: "'warn' comments only. 'strict' also fails the check."

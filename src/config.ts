@@ -25,7 +25,37 @@ function patterns(value: unknown, where: string): string[] {
   return list.map((p: string) => p.trim().replace(/^\.\//, ""));
 }
 
-export function parseConfig(text: string): Config {
+/**
+ * Mapping files ending in .yml or .yaml are YAML. Any other name uses the line format,
+ * modeled on CODEOWNERS: a code glob followed by the docs that describe it, and
+ * `!glob` on a line of its own for paths that never trigger a mapping.
+ */
+export function parseConfig(text: string, path = ""): Config {
+  if (path && !/\.ya?ml$/i.test(path)) return parseLines(text);
+  return parseYaml(text);
+}
+
+function parseLines(text: string): Config {
+  const mappings: Mapping[] = [];
+  const ignore: string[] = [];
+  text.split(/\r?\n/).forEach((raw, i) => {
+    const line = raw.replace(/(^|\s)#.*$/, "").trim();
+    if (!line) return;
+    const [first, ...rest] = line.split(/\s+/) as [string, ...string[]];
+    if (first.startsWith("!")) {
+      if (rest.length || first.length === 1) throw new ConfigError(`line ${i + 1}: write one ignore glob after '!'`);
+      ignore.push(...patterns(first.slice(1), `line ${i + 1}`));
+      return;
+    }
+    if (rest.length === 0) throw new ConfigError(`line ${i + 1}: list the docs for ${first}`);
+    const code = patterns(first, `line ${i + 1}`);
+    mappings.push({ name: code.join(", "), code, docs: patterns(rest, `line ${i + 1}`), require: "any" });
+  });
+  if (mappings.length === 0) throw new ConfigError("add at least one line: a code glob followed by its docs");
+  return { mappings, ignore };
+}
+
+function parseYaml(text: string): Config {
   let data: unknown;
   try {
     data = parse(text);

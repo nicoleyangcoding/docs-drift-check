@@ -51,6 +51,39 @@ describe("parseConfig", () => {
   });
 });
 
+describe("parseConfig line format", () => {
+  const LINES = `
+# Code glob, then the docs that describe it
+src/auth/**     docs/authentication.md
+./src/api/**    docs/api.md README.md   # either one is enough
+
+!**/*.test.ts
+`;
+
+  it("reads one mapping per line and ignore globs", () => {
+    const config = parseConfig(LINES, ".github/docs-map");
+    expect(config.mappings).toEqual([
+      { name: "src/auth/**", code: ["src/auth/**"], docs: ["docs/authentication.md"], require: "any" },
+      { name: "src/api/**", code: ["src/api/**"], docs: ["docs/api.md", "README.md"], require: "any" },
+    ]);
+    expect(config.ignore).toEqual(["**/*.test.ts"]);
+  });
+
+  it("keeps YAML for .yml and .yaml names", () => {
+    expect(parseConfig(CONFIG, "docs-map.YAML").mappings).toHaveLength(3);
+    expect(() => parseConfig(LINES, ".github/docs-map.yml")).toThrow(ConfigError);
+  });
+
+  it.each([
+    ["# nothing yet\n", "at least one line"],
+    ["src/**\n", "line 1: list the docs for src/\\*\\*"],
+    ["a.ts b.md\n! c\n", "line 2"],
+    ["a.ts b.md\n!x y\n", "line 2"],
+  ])("rejects %j", (text, message) => {
+    expect(() => parseConfig(text, "docs-map")).toThrow(new RegExp(message));
+  });
+});
+
 describe("findDrift", () => {
   const config = parseConfig(CONFIG);
 
@@ -208,6 +241,16 @@ function setup() {
 }
 
 describe("run", () => {
+  it("reads a line-format mapping file", async () => {
+    const api = new FakeApi();
+    const log = new FakeLog();
+    api.files.base = { ".github/docs-map": "src/auth/** docs/authentication.md\n" };
+    api.changed = ["src/auth/login.ts"];
+    const result = await run({ ...INPUTS, configPath: ".github/docs-map" }, PR, api, log);
+    expect(result.drift).toBe(true);
+    expect(log.failed).toEqual([]);
+  });
+
   it("comments once and updates the same comment later", async () => {
     const { api, log } = setup();
     api.changed = ["src/auth/login.ts"];

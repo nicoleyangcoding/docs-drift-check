@@ -71,6 +71,21 @@ That's all. No checkout step is needed: the action reads everything through the 
 | `mappings[].require` | `any` (default): changing one of the docs is enough. `all`: each entry in `docs` must be changed (a glob entry is satisfied by any file it matches). Optional. |
 | `ignore` | Globs that never trigger a mapping, like tests: `["**/*.test.ts"]`. Optional. |
 
+### One line per area
+
+If you'd rather skip YAML, point `config` at a file whose name doesn't end in `.yml` or `.yaml`, such as `.github/docs-map`, and write one area per line, like CODEOWNERS: a code glob, then the docs that describe it.
+
+```
+# Code glob        Docs (changing any one is enough)
+src/auth/**        docs/authentication.md
+src/api/**         docs/api.md README.md
+
+# Lines starting with ! never trigger an area
+!**/*.test.ts
+```
+
+Each line works like a YAML mapping with a single `code` glob and `require: any`. Use the YAML format when you need names or `require: all`.
+
 Patterns use [minimatch](https://github.com/isaacs/minimatch) syntax: `*` matches within a folder and `**` matches across folders.
 
 The mapping file is read from the **base branch**, so a pull request can't loosen its own check. If the base branch has no mapping file yet (for example, in the pull request that adds it), the pull request's copy is used.
@@ -79,7 +94,7 @@ The mapping file is read from the **base branch**, so a pull request can't loose
 
 | Input | Default | Description |
 | --- | --- | --- |
-| `config` | `.github/docs-map.yml` | Path to the mapping file. |
+| `config` | `.github/docs-map.yml` | Path to the mapping file. Names not ending in `.yml` or `.yaml` use the [one-line format](#one-line-per-area). |
 | `mode` | `warn` | `warn` only comments. `strict` also fails the check. |
 | `skip-label` | `docs-not-needed` | Pull requests with this label pass. |
 | `min-changed-lines` | `0` | Skip an area when its code changes total fewer lines than this. `0` checks every change. |

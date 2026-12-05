@@ -82,7 +82,7 @@ export async function run(inputs: Inputs, pr: PullRequest, api: GitHubApi, log: 
 
   let config;
   try {
-    config = parseConfig(text);
+    config = parseConfig(text, inputs.configPath);
   } catch (err) {
     if (err instanceof ConfigError) {
       log.setFailed(`${inputs.configPath}: ${err.message}`);
