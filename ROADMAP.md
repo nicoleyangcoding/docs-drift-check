@@ -13,4 +13,4 @@ Small, focused releases. Suggestions are welcome in [issues](https://github.com/
 - [x] Support a `CODEOWNERS`-style single-line syntax as an alternative to YAML
 
 ## Later
-- [ ] Mention the code owners of the stale docs in the comment (opt-in)
+- [x] Mention the code owners of the stale docs in the comment (opt-in)

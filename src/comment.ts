@@ -14,7 +14,7 @@ function fileList(files: string[]): string {
   return extra > 0 ? `${shown} and ${extra} more` : shown;
 }
 
-function isGlob(pattern: string): boolean {
+export function isGlob(pattern: string): boolean {
   return /[*?[\]{}]/.test(pattern);
 }
 
@@ -30,7 +30,7 @@ function cell(text: string): string {
 }
 
 /** `blobUrl` is the base for file links, like https://github.com/owner/repo/blob/<head sha>. */
-export function driftComment(drift: Drift[], skipLabel: string, blobUrl?: string): string {
+export function driftComment(drift: Drift[], skipLabel: string, blobUrl?: string, owners: string[] = []): string {
   const rows = drift.map((d) => {
     const docs = d.missingDocs.map((doc) => docLink(doc, blobUrl)).join(", ");
     return `| ${cell(d.mapping.name)} | ${fileList(d.changedCode)} | ${docs} |`;
@@ -45,6 +45,7 @@ export function driftComment(drift: Drift[], skipLabel: string, blobUrl?: string
     "| --- | --- | --- |",
     ...rows,
     "",
+    ...(owners.length ? [`Owners of these docs: ${owners.join(" ")}`, ""] : []),
     `If the docs are still accurate, add the \`${skipLabel}\` label and this check will pass.`,
   ].join("\n");
 }

@@ -18,6 +18,9 @@ inputs:
   min-changed-lines:
     description: Ignore an area when its code changes add up to fewer lines than this (added plus deleted). 0 checks every change.
     default: "0"
+  mention-owners:
+    description: Mention the CODEOWNERS of the docs that weren't updated in the comment.
+    default: "false"
   comment:
     description: Post or update a comment on the pull request.
     default: "true"

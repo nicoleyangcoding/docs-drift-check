@@ -98,8 +98,19 @@ The mapping file is read from the **base branch**, so a pull request can't loose
 | `mode` | `warn` | `warn` only comments. `strict` also fails the check. |
 | `skip-label` | `docs-not-needed` | Pull requests with this label pass. |
 | `min-changed-lines` | `0` | Skip an area when its code changes total fewer lines than this. `0` checks every change. |
+| `mention-owners` | `false` | Mention the [code owners](#mentioning-doc-owners) of the docs that weren't updated. |
 | `comment` | `true` | Set to `false` to write only to the job summary. |
 | `github-token` | `github.token` | Token used to read the pull request and comment. |
+
+## Mentioning doc owners
+
+With `mention-owners: true`, the comment ends with the owners of the docs that still need an update, so the people who keep those docs see the pull request:
+
+```
+Owners of these docs: @docs-team @jane
+```
+
+Owners come from the base branch's CODEOWNERS file (`.github/CODEOWNERS`, `CODEOWNERS` or `docs/CODEOWNERS`, whichever GitHub would use), with the same rules GitHub applies: the last matching line wins. The pull request's author is left out, and so are email owners. Docs listed as a glob, like `docs/guides/**`, have no single file to look up and are skipped. Without a CODEOWNERS file, no one is mentioned.
 
 ## Outputs
 

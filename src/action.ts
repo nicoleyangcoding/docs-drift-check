@@ -1,6 +1,7 @@
 import { ConfigError, parseConfig } from "./config.js";
-import { MARKER, driftComment, resolvedComment } from "./comment.js";
-import { findDrift, type ChangedFile } from "./drift.js";
+import { MARKER, driftComment, isGlob, resolvedComment } from "./comment.js";
+import { findDrift, type ChangedFile, type Drift } from "./drift.js";
+import { CODEOWNERS_PATHS, docOwners, parseCodeowners } from "./owners.js";
 
 export interface Inputs {
   configPath: string;
@@ -8,6 +9,7 @@ export interface Inputs {
   skipLabel: string;
   comment: boolean;
   minChangedLines: number;
+  mentionOwners: boolean;
 }
 
 export interface PullRequest {
@@ -18,6 +20,8 @@ export interface PullRequest {
   baseSha: string;
   headSha: string;
   labels: string[];
+  /** Login of whoever opened the pull request. */
+  author?: string;
 }
 
 /** The small slice of the GitHub API this action uses, so tests can provide a fake. */
@@ -65,6 +69,17 @@ async function upsertComment(api: GitHubApi, body: string, createIfMissing: bool
   }
 }
 
+async function ownersToMention(api: GitHubApi, pr: PullRequest, drift: Drift[]): Promise<string[]> {
+  for (const path of CODEOWNERS_PATHS) {
+    const text = await api.readFile(path, pr.baseSha);
+    if (text === null) continue;
+    // A glob has no single file to look up, so only literal doc paths are checked.
+    const docs = drift.flatMap((d) => d.missingDocs).filter((doc) => !isGlob(doc));
+    return docOwners(parseCodeowners(text), docs, pr.author);
+  }
+  return [];
+}
+
 export async function run(inputs: Inputs, pr: PullRequest, api: GitHubApi, log: Log): Promise<Result> {
   // Read the rules from the base branch so a pull request can't loosen its own check.
   let text = await api.readFile(inputs.configPath, pr.baseSha);
@@ -99,7 +114,8 @@ export async function run(inputs: Inputs, pr: PullRequest, api: GitHubApi, log: 
   if (drift.length > 0) {
     // Link the head commit rather than the branch, so links keep working after the branch is deleted.
     const blobUrl = `${pr.serverUrl}/${pr.owner}/${pr.repo}/blob/${pr.headSha}`;
-    const body = driftComment(drift, inputs.skipLabel, blobUrl);
+    const owners = inputs.mentionOwners ? await ownersToMention(api, pr, drift) : [];
+    const body = driftComment(drift, inputs.skipLabel, blobUrl, owners);
     await log.summary(body.replace(MARKER, "").trim());
     if (inputs.comment) await upsertComment(api, body, true, log);
     const areas = drift.map((d) => d.mapping.name).join(", ");

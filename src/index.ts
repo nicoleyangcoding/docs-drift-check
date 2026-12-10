@@ -25,6 +25,7 @@ async function main(): Promise<void> {
     skipLabel: core.getInput("skip-label") || "docs-not-needed",
     comment: core.getBooleanInput("comment"),
     minChangedLines: Number(minLines),
+    mentionOwners: core.getBooleanInput("mention-owners"),
   };
 
   const { owner, repo } = github.context.repo;
@@ -36,6 +37,7 @@ async function main(): Promise<void> {
     baseSha: payload.base.sha,
     headSha: payload.head.sha,
     labels: (payload.labels ?? []).map((l: { name: string }) => l.name),
+    author: payload.user?.login,
   };
 
   const octokit = github.getOctokit(core.getInput("github-token", { required: true }));

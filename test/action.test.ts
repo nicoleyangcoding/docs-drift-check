@@ -3,6 +3,7 @@ import { run, type GitHubApi, type Inputs, type Log, type PullRequest } from "..
 import { MARKER, driftComment } from "../src/comment.js";
 import { ConfigError, parseConfig } from "../src/config.js";
 import { findDrift, type ChangedFile } from "../src/drift.js";
+import { docOwners, ownersOf, parseCodeowners } from "../src/owners.js";
 
 function changed(...paths: string[]): ChangedFile[] {
   return paths.map((path) => ({ path, changes: 1 }));
@@ -168,6 +169,46 @@ describe("driftComment", () => {
   });
 });
 
+describe("CODEOWNERS", () => {
+  const rules = parseCodeowners(`
+# Default owner
+*                    @lead
+*.md                 @docs-writer
+/docs/               @org/docs-team   jane@example.com
+docs/internal/       # no owners: unowned
+api/**/README.md     @api-owner
+guides               @guides-owner
+\\#notes.md          @hash-owner
+`);
+
+  it.each([
+    ["src/main.ts", ["@lead"]],
+    ["README.md", ["@docs-writer"]],
+    ["packages/x/CHANGELOG.md", ["@docs-writer"]],
+    ["docs/setup.md", ["@org/docs-team"]],
+    ["docs/internal/notes.md", []],
+    ["api/v1/README.md", ["@api-owner"]],
+    ["site/guides/intro.md", ["@guides-owner"]],
+    ["#notes.md", ["@hash-owner"]],
+  ])("finds the owners of %s", (path, owners) => {
+    expect(ownersOf(rules, path)).toEqual(owners);
+  });
+
+  it("anchors patterns with a slash to the root", () => {
+    const anchored = parseCodeowners("docs/* @a\n");
+    expect(ownersOf(anchored, "docs/x.md")).toEqual(["@a"]);
+    expect(ownersOf(anchored, "docs/sub/x.md")).toEqual([]);
+    expect(ownersOf(anchored, "lib/docs/x.md")).toEqual([]);
+  });
+
+  it("dedupes, sorts and leaves out the author", () => {
+    expect(docOwners(rules, ["README.md", "docs/a.md", "docs/b.md", "x.ts"], "LEAD")).toEqual([
+      "@docs-writer",
+      "@org/docs-team",
+    ]);
+  });
+});
+
 class FakeApi implements GitHubApi {
   files: Record<string, Record<string, string>> = {};
   changed: string[] = [];
@@ -232,6 +273,7 @@ const INPUTS: Inputs = {
   skipLabel: "docs-not-needed",
   comment: true,
   minChangedLines: 0,
+  mentionOwners: false,
 };
 
 function setup() {
@@ -264,6 +306,25 @@ describe("run", () => {
     expect((await run(INPUTS, PR, api, log)).drift).toBe(false);
     expect(api.comments).toHaveLength(1);
     expect(api.comments[0]?.body).toContain("Docs look up to date");
+  });
+
+  it("mentions doc owners only when asked", async () => {
+    const { api, log } = setup();
+    api.files.base![".github/CODEOWNERS"] = "*.md @readme-owner\n/docs/ @docs-team @author\n";
+    api.changed = ["src/auth/login.ts", "src/cli/run.ts"];
+    await run(INPUTS, PR, api, log);
+    expect(api.comments[0]?.body).not.toContain("Owners");
+
+    await run({ ...INPUTS, mentionOwners: true }, { ...PR, author: "author" }, api, log);
+    // docs/guides/** is a glob, so only docs/authentication.md is looked up.
+    expect(api.comments[0]?.body).toContain("Owners of these docs: @docs-team\n");
+  });
+
+  it("mentions no one without a CODEOWNERS file", async () => {
+    const { api, log } = setup();
+    api.changed = ["src/auth/login.ts"];
+    await run({ ...INPUTS, mentionOwners: true }, PR, api, log);
+    expect(api.comments[0]?.body).not.toContain("Owners");
   });
 
   it("never posts a comment when there was no drift", async () => {

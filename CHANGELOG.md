@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-10
+
+### Added
+- `mention-owners` input. When set, the comment mentions the CODEOWNERS of the docs that weren't updated, leaving out the pull request's author.
+
 ## [1.4.0] - 2026-12-05
 
 ### Added
