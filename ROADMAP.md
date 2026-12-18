@@ -8,7 +8,7 @@ Small, focused releases. Suggestions are welcome in [issues](https://github.com/
 - [x] Link each doc in the comment to its file on the pull request's head branch
 
 ## 1.2
-- [ ] `suggest` command: propose a starting `docs-map.yml` from folder and doc names
+- [x] `suggest` command: propose a starting `docs-map.yml` from folder and doc names
 - [ ] Weekly report recipe: which areas drift most often
 - [x] Support a `CODEOWNERS`-style single-line syntax as an alternative to YAML
 

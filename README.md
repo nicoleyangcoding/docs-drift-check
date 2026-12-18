@@ -86,6 +86,28 @@ src/api/**         docs/api.md README.md
 
 Each line works like a YAML mapping with a single `code` glob and `require: any`. Use the YAML format when you need names or `require: all`.
 
+### Getting a starting map
+
+Not sure where to begin? Run the action once in `suggest` mode. It looks for code folders and docs that share a name, like `src/auth/` and `docs/authentication.md`, and writes a proposed mapping file to the job summary:
+
+```yaml
+name: Suggest docs map
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  suggest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: nicoleyangcoding/docs-drift-check@v1
+        with:
+          mode: suggest
+```
+
+Only docs under `docs/` or `doc/` are considered, and tests, `node_modules`, build output and hidden folders are skipped. It's a guess from names, so read each area before you commit it. The same YAML is in the `suggestion` output.
+
 Patterns use [minimatch](https://github.com/isaacs/minimatch) syntax: `*` matches within a folder and `**` matches across folders.
 
 The mapping file is read from the **base branch**, so a pull request can't loosen its own check. If the base branch has no mapping file yet (for example, in the pull request that adds it), the pull request's copy is used.
@@ -95,7 +117,7 @@ The mapping file is read from the **base branch**, so a pull request can't loose
 | Input | Default | Description |
 | --- | --- | --- |
 | `config` | `.github/docs-map.yml` | Path to the mapping file. Names not ending in `.yml` or `.yaml` use the [one-line format](#one-line-per-area). |
-| `mode` | `warn` | `warn` only comments. `strict` also fails the check. |
+| `mode` | `warn` | `warn` only comments. `strict` also fails the check. `suggest` [proposes a mapping file](#getting-a-starting-map) instead. |
 | `skip-label` | `docs-not-needed` | Pull requests with this label pass. |
 | `min-changed-lines` | `0` | Skip an area when its code changes total fewer lines than this. `0` checks every change. |
 | `mention-owners` | `false` | Mention the [code owners](#mentioning-doc-owners) of the docs that weren't updated. |
@@ -118,6 +140,7 @@ Owners come from the base branch's CODEOWNERS file (`.github/CODEOWNERS`, `CODEO
 | --- | --- |
 | `drift` | `true` when some docs were not updated. |
 | `areas` | JSON list of `{ name, docs }` for each area that needs attention. |
+| `suggestion` | In `suggest` mode, the proposed mapping file. Empty when nothing matched. |
 
 ## Pull requests from forks
 

@@ -4,6 +4,7 @@ import { MARKER, driftComment } from "../src/comment.js";
 import { ConfigError, parseConfig } from "../src/config.js";
 import { findDrift, type ChangedFile } from "../src/drift.js";
 import { docOwners, ownersOf, parseCodeowners } from "../src/owners.js";
+import { runSuggest, suggestAreas, suggestionYaml } from "../src/suggest.js";
 
 function changed(...paths: string[]): ChangedFile[] {
   return paths.map((path) => ({ path, changes: 1 }));
@@ -397,5 +398,65 @@ describe("run", () => {
     await run(INPUTS, PR, api, log);
     expect(log.warnings.some((w) => w.includes("job summary"))).toBe(true);
     expect(log.summaries[0]).toContain("Docs may need an update");
+  });
+});
+
+describe("suggestAreas", () => {
+  const TREE = [
+    "README.md",
+    "src/auth/login.ts",
+    "src/auth/session.ts",
+    "src/auth/tests/login.test.ts",
+    "src/api/routes.ts",
+    "src/cli/main.ts",
+    "packages/billing/index.ts",
+    "docs/authentication.md",
+    "docs/api/index.md",
+    "docs/api/errors.md",
+    "docs/billing.md",
+    "docs/getting-started.md",
+    "node_modules/auth/index.js",
+    ".github/workflows/ci.yml",
+  ];
+
+  it("pairs code folders with docs that share their name", () => {
+    expect(suggestAreas(TREE)).toEqual([
+      { name: "Api", code: ["src/api/**"], docs: "docs/api/**" },
+      { name: "Authentication", code: ["src/auth/**"], docs: "docs/authentication.md" },
+      { name: "Billing", code: ["packages/billing/**"], docs: "docs/billing.md" },
+    ]);
+  });
+
+  it("skips tests, dependencies and generic folders", () => {
+    expect(suggestAreas(["tests/api/a.ts", "node_modules/api/a.js", "src/a.ts", "docs/api.md", "docs/src.md"])).toEqual(
+      [],
+    );
+  });
+
+  it("only matches very short names exactly", () => {
+    expect(suggestAreas(["src/ui/a.ts", "docs/uikit.md"])).toEqual([]);
+    expect(suggestAreas(["src/ui/a.ts", "docs/ui.md"])).toHaveLength(1);
+  });
+
+  it("writes YAML that parses back to the same areas", () => {
+    const areas = suggestAreas(TREE);
+    const config = parseConfig(suggestionYaml(areas), "docs-map.yml");
+    expect(config.mappings.map((m) => ({ name: m.name, code: m.code, docs: m.docs[0] }))).toEqual(areas);
+  });
+
+  it("writes the suggestion to the summary and an output", async () => {
+    const log = new FakeLog();
+    const yaml = await runSuggest(TREE, true, ".github/docs-map.yml", log);
+    expect(log.outputs.suggestion).toBe(yaml);
+    expect(log.summaries[0]).toContain("Found 3 areas");
+    expect(log.summaries[0]).toContain("```yaml\n# Suggested");
+    expect(log.warnings[0]).toMatch(/too large/);
+  });
+
+  it("says so when nothing matches", async () => {
+    const log = new FakeLog();
+    expect(await runSuggest(["src/a.ts", "docs/intro.md"], false, ".github/docs-map.yml", log)).toBe("");
+    expect(log.outputs.suggestion).toBe("");
+    expect(log.notices[0]).toMatch(/nothing to suggest/);
   });
 });

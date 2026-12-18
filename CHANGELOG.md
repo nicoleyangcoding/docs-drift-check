@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-18
+
+### Added
+- `mode: suggest` proposes a starting mapping file by pairing code folders with docs that share their name, such as `src/auth/` and `docs/authentication.md`. The result goes to the job summary and the `suggestion` output.
+
 ## [1.5.0] - 2026-12-10
 
 ### Added

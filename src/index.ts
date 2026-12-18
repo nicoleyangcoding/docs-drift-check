@@ -1,17 +1,38 @@
 import * as core from "@actions/core";
 import * as github from "@actions/github";
 import { run, type GitHubApi, type Inputs, type Log, type PullRequest } from "./action.js";
+import { runSuggest } from "./suggest.js";
+
+const log: Log = {
+  info: core.info,
+  notice: (m) => core.notice(m),
+  warning: (m) => core.warning(m),
+  setFailed: core.setFailed,
+  setOutput: core.setOutput,
+  summary: async (markdown) => {
+    await core.summary.addRaw(markdown, true).write();
+  },
+};
+
+async function suggest(): Promise<void> {
+  const { owner, repo } = github.context.repo;
+  const octokit = github.getOctokit(core.getInput("github-token", { required: true }));
+  const { data } = await octokit.rest.git.getTree({ owner, repo, tree_sha: github.context.sha, recursive: "true" });
+  const paths = data.tree.filter((e) => e.type === "blob" && e.path).map((e) => e.path!);
+  await runSuggest(paths, data.truncated, core.getInput("config") || ".github/docs-map.yml", log);
+}
 
 async function main(): Promise<void> {
-  const payload = github.context.payload.pull_request;
-  if (!payload) {
-    core.warning("docs-drift-check only runs on pull_request events. Nothing to do.");
+  const mode = core.getInput("mode") || "warn";
+  if (mode === "suggest") return suggest();
+  if (mode !== "warn" && mode !== "strict") {
+    core.setFailed(`mode must be 'warn', 'strict' or 'suggest', got '${mode}'`);
     return;
   }
 
-  const mode = core.getInput("mode") || "warn";
-  if (mode !== "warn" && mode !== "strict") {
-    core.setFailed(`mode must be 'warn' or 'strict', got '${mode}'`);
+  const payload = github.context.payload.pull_request;
+  if (!payload) {
+    core.warning("docs-drift-check only runs on pull_request events. Nothing to do.");
     return;
   }
   const minLines = core.getInput("min-changed-lines") || "0";
@@ -76,17 +97,6 @@ async function main(): Promise<void> {
     },
     async updateComment(id, body) {
       await octokit.rest.issues.updateComment({ owner, repo, comment_id: id, body });
-    },
-  };
-
-  const log: Log = {
-    info: core.info,
-    notice: (m) => core.notice(m),
-    warning: (m) => core.warning(m),
-    setFailed: core.setFailed,
-    setOutput: core.setOutput,
-    summary: async (markdown) => {
-      await core.summary.addRaw(markdown, true).write();
     },
   };
 
