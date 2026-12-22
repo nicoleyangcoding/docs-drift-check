@@ -4,6 +4,7 @@ import { MARKER, driftComment } from "../src/comment.js";
 import { ConfigError, parseConfig } from "../src/config.js";
 import { findDrift, type ChangedFile } from "../src/drift.js";
 import { docOwners, ownersOf, parseCodeowners } from "../src/owners.js";
+import { countDrift, reportMarkdown, runReport, type MergedPull, type ReportApi } from "../src/report.js";
 import { runSuggest, suggestAreas, suggestionYaml } from "../src/suggest.js";
 
 function changed(...paths: string[]): ChangedFile[] {
@@ -458,5 +459,84 @@ describe("suggestAreas", () => {
     expect(await runSuggest(["src/a.ts", "docs/intro.md"], false, ".github/docs-map.yml", log)).toBe("");
     expect(log.outputs.suggestion).toBe("");
     expect(log.notices[0]).toMatch(/nothing to suggest/);
+  });
+});
+
+describe("countDrift", () => {
+  const config = parseConfig(CONFIG);
+  function pull(number: number, paths: string[], labels: string[] = []): MergedPull {
+    return { number, url: `https://github.com/o/r/pull/${number}`, labels, files: changed(...paths) };
+  }
+
+  it("counts drifted pull requests per area, most often first", () => {
+    const counts = countDrift(config, [
+      pull(1, ["src/auth/a.ts"]),
+      pull(2, ["src/cli/main.ts"]),
+      pull(3, ["src/cli/main.ts", "src/auth/a.ts", "docs/authentication.md"]),
+      pull(4, ["src/cli/flags.ts"], ["docs-not-needed"]),
+      pull(5, ["README.md"]),
+    ], "docs-not-needed");
+    expect(counts.map(({ name, drifted, skipped }) => ({ name, drifted, skipped }))).toEqual([
+      { name: "Guides", drifted: 3, skipped: 1 },
+      { name: "Authentication", drifted: 1, skipped: 0 },
+    ]);
+    expect(counts[0]?.pulls.map((p) => p.number)).toEqual([2, 3, 4]);
+  });
+
+  it("keeps mappings that share a name apart", () => {
+    const twins = parseConfig("mappings:\n  - {name: A, code: x/**, docs: x.md}\n  - {name: A, code: y/**, docs: y.md}");
+    const counts = countDrift(twins, [pull(1, ["x/a", "y/a"])], "skip");
+    expect(counts.map((c) => c.drifted)).toEqual([1, 1]);
+  });
+
+  it("respects min-changed-lines", () => {
+    expect(countDrift(config, [pull(1, ["src/auth/a.ts"])], "skip", 5)).toEqual([]);
+  });
+});
+
+describe("reportMarkdown", () => {
+  it("links at most five pull requests per area", () => {
+    const pulls = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ number: n, url: `u/${n}` }));
+    const md = reportMarkdown([{ name: "A|B", drifted: 7, skipped: 2, pulls }], 9, 7);
+    expect(md).toContain("across 9 pull requests merged in the last 7 days");
+    expect(md).toContain("| A\\|B | 7 | 2 | [#1](u/1), [#2](u/2), [#3](u/3), [#4](u/4), [#5](u/5) and 2 more |");
+  });
+
+  it("says so when nothing drifted", () => {
+    expect(reportMarkdown([], 1, 1)).toContain("No area drifted across 1 pull request merged in the last day.");
+  });
+});
+
+describe("runReport", () => {
+  const INPUTS = { configPath: ".github/docs-map.yml", skipLabel: "docs-not-needed", minChangedLines: 0, days: 7 };
+  function api(config: string | null, pulls: MergedPull[], truncated = false): ReportApi & { since?: Date } {
+    return {
+      async readFile() {
+        return config;
+      },
+      async mergedPulls(since) {
+        this.since = since;
+        return { pulls, truncated };
+      },
+    };
+  }
+
+  it("writes the report to the summary and an output", async () => {
+    const log = new FakeLog();
+    const fake = api(CONFIG, [{ number: 8, url: "u/8", labels: [], files: changed("src/auth/a.ts") }], true);
+    await runReport(INPUTS, fake, log, new Date("2026-12-22T00:00:00Z"));
+    expect(fake.since?.toISOString()).toBe("2026-12-15T00:00:00.000Z");
+    expect(JSON.parse(log.outputs.report!)).toEqual([{ name: "Authentication", drifted: 1, skipped: 0 }]);
+    expect(log.summaries[0]).toContain("| Authentication | 1 | 0 | [#8](u/8) |");
+    expect(log.warnings[0]).toMatch(/Only the 1 most recently merged/);
+  });
+
+  it("explains a missing or broken config", async () => {
+    const log = new FakeLog();
+    expect(await runReport(INPUTS, api(null, []), log)).toBeNull();
+    expect(log.failed[0]).toMatch(/No config found/);
+    const log2 = new FakeLog();
+    await runReport(INPUTS, api("mappings: 3", []), log2);
+    expect(log2.failed[0]).toMatch(/at least one/);
   });
 });

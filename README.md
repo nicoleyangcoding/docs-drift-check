@@ -108,6 +108,37 @@ jobs:
 
 Only docs under `docs/` or `doc/` are considered, and tests, `node_modules`, build output and hidden folders are skipped. It's a guess from names, so read each area before you commit it. The same YAML is in the `suggestion` output.
 
+### Weekly drift report
+
+To see which areas drift most often, run the action on a schedule in `report` mode. It checks every pull request merged in the last `days` days (7 by default) against the mapping file on the default branch, and writes a table to the job summary:
+
+```yaml
+name: Docs drift report
+on:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: nicoleyangcoding/docs-drift-check@v1
+        with:
+          mode: report
+```
+
+| Area | Times | Marked not needed | Pull requests |
+| --- | --- | --- | --- |
+| Authentication | 3 | 1 | #412, #418, #425 |
+| API | 1 | 0 | #420 |
+
+An area that keeps showing up here, with few "not needed" labels, probably has docs that are falling behind. The same counts are in the `report` output as JSON, so a later step can post them wherever your team looks. At most 200 pull requests are checked per run.
+
 Patterns use [minimatch](https://github.com/isaacs/minimatch) syntax: `*` matches within a folder and `**` matches across folders.
 
 The mapping file is read from the **base branch**, so a pull request can't loosen its own check. If the base branch has no mapping file yet (for example, in the pull request that adds it), the pull request's copy is used.
@@ -117,10 +148,11 @@ The mapping file is read from the **base branch**, so a pull request can't loose
 | Input | Default | Description |
 | --- | --- | --- |
 | `config` | `.github/docs-map.yml` | Path to the mapping file. Names not ending in `.yml` or `.yaml` use the [one-line format](#one-line-per-area). |
-| `mode` | `warn` | `warn` only comments. `strict` also fails the check. `suggest` [proposes a mapping file](#getting-a-starting-map) instead. |
+| `mode` | `warn` | `warn` only comments. `strict` also fails the check. `suggest` [proposes a mapping file](#getting-a-starting-map) instead. `report` [counts recent drift](#weekly-drift-report). |
 | `skip-label` | `docs-not-needed` | Pull requests with this label pass. |
 | `min-changed-lines` | `0` | Skip an area when its code changes total fewer lines than this. `0` checks every change. |
 | `mention-owners` | `false` | Mention the [code owners](#mentioning-doc-owners) of the docs that weren't updated. |
+| `days` | `7` | In `report` mode, how many days of merged pull requests to look at. |
 | `comment` | `true` | Set to `false` to write only to the job summary. |
 | `github-token` | `github.token` | Token used to read the pull request and comment. |
 
@@ -141,6 +173,7 @@ Owners come from the base branch's CODEOWNERS file (`.github/CODEOWNERS`, `CODEO
 | `drift` | `true` when some docs were not updated. |
 | `areas` | JSON list of `{ name, docs }` for each area that needs attention. |
 | `suggestion` | In `suggest` mode, the proposed mapping file. Empty when nothing matched. |
+| `report` | In `report` mode, JSON list of `{ name, drifted, skipped }` for each area that drifted. |
 
 ## Pull requests from forks
 

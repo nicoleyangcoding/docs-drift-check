@@ -10,7 +10,7 @@ inputs:
     description: Path to the mapping file, read from the base branch. Names not ending in .yml or .yaml use the one-line format.
     default: .github/docs-map.yml
   mode:
-    description: "'warn' comments only. 'strict' also fails the check. 'suggest' proposes a mapping file from folder and doc names instead of checking a pull request."
+    description: "'warn' comments only. 'strict' also fails the check. 'suggest' proposes a mapping file from folder and doc names instead of checking a pull request. 'report' counts which areas drifted in recently merged pull requests."
     default: warn
   skip-label:
     description: Pull requests with this label are skipped.
@@ -21,6 +21,9 @@ inputs:
   mention-owners:
     description: Mention the CODEOWNERS of the docs that weren't updated in the comment.
     default: "false"
+  days:
+    description: In 'report' mode, how many days of merged pull requests to look at.
+    default: "7"
   comment:
     description: Post or update a comment on the pull request.
     default: "true"
@@ -35,6 +38,8 @@ outputs:
     description: JSON list of the areas that need doc updates, each with its name and docs.
   suggestion:
     description: "In 'suggest' mode, the proposed mapping file as YAML. Empty when nothing matched."
+  report:
+    description: "In 'report' mode, JSON list of the areas that drifted, each with its name, how many times, and how many of those were marked not needed."
 
 runs:
   using: node24

@@ -2,6 +2,11 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-12-22
+
+### Added
+- `mode: report` counts which areas changed without their docs across the pull requests merged in the last `days` days, for a weekly report in the job summary and the `report` output. The README has a ready-to-use scheduled workflow.
+
 ## [1.6.0] - 2026-12-18
 
 ### Added
